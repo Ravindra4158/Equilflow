@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EquiFlow — Layer-7 HTTP Load Balancer Control Plane</title>
+  <meta name="description" content="Real-time Layer-7 HTTP Load Balancer telemetry, routing algorithm switcher, circuit breaker inspector, and fault-injection workbench." />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">EF</div>
+      <div>
+        <h1>EquiFlow Load Balancer</h1>
+        <p class="subtitle">Layer-7 reverse proxy · <span id="proxy-addr" class="mono">127.0.0.1:8080</span></p>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <span id="stream-status" class="status-chip status-connecting">Connecting</span>
+      <button id="btn-burst" class="btn btn-primary" type="button">Send 32 Requests</button>
+      <button id="btn-stream" class="btn btn-secondary" type="button" aria-pressed="false">Start Load</button>
+      <button id="btn-reset" class="btn btn-ghost" type="button">Reset</button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="toolbar" aria-label="Routing and rate limiting controls">
+      <div class="control-group">
+        <label for="algo-select">Algorithm</label>
+        <select id="algo-select" class="select"></select>
+        <span id="algo-complexity" class="mono meta-tag">O(1)</span>
+      </div>
+
+      <div class="control-group">
+        <label for="burst-size">Burst</label>
+        <select id="burst-size" class="select select-compact">
+          <option value="16">16 req</option>
+          <option value="32" selected>32 req</option>
+          <option value="64">64 req</option>
+          <option value="120">120 req</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label class="switch-label" for="rl-toggle">
+          <input id="rl-toggle" type="checkbox" />
+          <span>Rate Limit</span>
+        </label>
+        <span id="rl-summary" class="mono meta-tag">Off</span>
+      </div>
+
+      <div class="algo-desc" id="algo-desc">Cycles evenly across healthy backends regardless of weight or current load.</div>
+    </section>
+
+    <section class="metrics-strip" aria-label="Live telemetry metrics">
+      <div class="metric-cell">
+        <span class="metric-label">Total Requests</span>
+        <span class="metric-value mono" id="m-total">0</span>
+        <span class="metric-sub mono" id="m-retries">0 retries</span>
+      </div>
+      <div class="metric-cell">
+        <span class="metric-label">Throughput</span>
+        <span class="metric-value mono" id="m-rps">0.0 <small>req/s</small></span>
+        <span class="metric-sub mono" id="m-rate-limited">0 rate-limited</span>
+      </div>
+      <div class="metric-cell">
+        <span class="metric-label">Latency p50 / p95</span>
+        <span class="metric-value mono" id="m-latency">0 / 0 <small>ms</small></span>
+        <span class="metric-sub mono" id="m-p99">p99: 0 ms</span>
+      </div>
+      <div class="metric-cell">
+        <span class="metric-label">Jain's Fairness</span>
+        <span class="metric-value mono" id="m-fairness">1.000</span>
+        <span class="metric-sub" id="m-fairness-note">Balanced distribution</span>
+      </div>
+      <div class="metric-cell">
+        <span class="metric-label">Error Rate</span>
+        <span class="metric-value mono" id="m-error-rate">0.0%</span>
+        <span class="metric-sub mono" id="m-errors">0 failed</span>
+      </div>
+    </section>
+
+    <section class="grid-main">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Traffic Topology</h2>
+          <span class="mono muted" id="ring-info">4 nodes online</span>
+        </div>
+        <div class="topology-wrap">
+          <svg id="topology-svg" viewBox="0 0 760 280" role="img" aria-label="Load balancer routing topology"></svg>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Rolling Latency &amp; Throughput</h2>
+          <div class="legend">
+            <span class="legend-item"><i class="dot dot-p50"></i>p50</span>
+            <span class="legend-item"><i class="dot dot-p95"></i>p95</span>
+            <span class="legend-item"><i class="dot dot-rps"></i>req/s</span>
+          </div>
+        </div>
+        <canvas id="latency-chart" width="600" height="240"></canvas>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="Horizontal auto-scaler controls">
+      <div class="panel-head">
+        <h2>Horizontal Auto-Scaler</h2>
+        <div class="autoscaler-head-right">
+          <span id="as-decision" class="badge badge-ok">OFF</span>
+          <label class="switch-label" for="as-toggle">
+            <input id="as-toggle" type="checkbox" />
+            <span>Auto-Scale</span>
+          </label>
+        </div>
+      </div>
+      <div class="autoscaler-body">
+        <div class="autoscaler-controls">
+          <div class="as-stat">
+            <span class="muted">Active / Bounds</span>
+            <span id="as-bounds" class="mono">4 / [1..8]</span>
+          </div>
+          <div class="as-stat">
+            <span class="muted">Load per Node</span>
+            <span id="as-rps-node" class="mono">0.0 req/s</span>
+          </div>
+          <div class="as-stat">
+            <span class="muted">Scale-Up Threshold</span>
+            <input id="as-up-threshold" class="inline-range" type="range" min="1" max="20" step="0.5" value="5" />
+            <span id="as-up-val" class="mono">5.0/s</span>
+          </div>
+          <div class="as-stat">
+            <span class="muted">Scale-Down Threshold</span>
+            <input id="as-down-threshold" class="inline-range" type="range" min="0" max="10" step="0.5" value="1.5" />
+            <span id="as-down-val" class="mono">1.5/s</span>
+          </div>
+        </div>
+        <div id="as-events" class="as-events mono muted">Enable Auto-Scale to spawn workers under load and drain back to 1 node when idle.</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Backend Worker Pool</h2>
+        <button id="btn-add-node" class="btn btn-secondary btn-sm" type="button">+ Add Worker</button>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Node</th>
+              <th>Status</th>
+              <th>Breaker</th>
+              <th>Active</th>
+              <th>Share</th>
+              <th>EWMA</th>
+              <th>Weight</th>
+              <th>Latency</th>
+              <th>Fault %</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="backends-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Recent Request Trace</h2>
+        <span class="mono muted">Live SSE feed (last 25)</span>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table trace-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Client</th>
+              <th>Route</th>
+              <th>Backend</th>
+              <th>Status</th>
+              <th>Latency</th>
+              <th>Attempts</th>
+              <th>Algorithm</th>
+            </tr>
+          </thead>
+          <tbody id="trace-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "name": "equiflow-load-balancer",
+  "version": "1.0.0",
+  "description": "Zero-dependency Layer-7 HTTP Load Balancer in JavaScript with 6 routing algorithms, circuit breakers, active health checks, token-bucket rate limiting, SSE telemetry, and interactive control plane.",
+  "type": "module",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test test/*.test.js",
+    "bench": "node scripts/benchmark.js"
+  },
+  "keywords": [
+    "load-balancer",
+    "reverse-proxy",
+    "consistent-hashing",
+    "circuit-breaker",
+    "rate-limiter",
+    "distributed-systems",
+    "nodejs"
+  ],
+  "license": "MIT"
+}
