@@ -1,5 +1,7 @@
 # EquiFlow — Layer-7 HTTP Load Balancer in JavaScript
 
+[![CI](https://github.com/Ravindra4158/Equilflow/actions/workflows/ci.yml/badge.svg)](https://github.com/Ravindra4158/Equilflow/actions/workflows/ci.yml)
+
 A zero-dependency, production-inspired **Layer-7 HTTP Load Balancer** built in pure Node.js (ESM) demonstrating core distributed systems concepts: interchangeable routing algorithms, consistent hashing with virtual nodes, active health checking, per-backend circuit breakers, horizontal auto-scaling, token-bucket rate limiting, retries with exponential backoff, and live SSE telemetry.
 
 ## Features
