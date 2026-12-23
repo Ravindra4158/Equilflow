@@ -73,4 +73,4 @@ load-balancer-js/
 | IP Hash | `O(1)` | `O(1)` | Simple sticky sessions | Node changes remap `~(N-1)/N` clients |
 | Consistent Hash Ring | `O(log V)` | `O(V)` | Sharded caches & sticky sessions | Slightly higher setup cost to rebuild ring |
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for sequence diagrams, circuit breaker state transitions, and CS viva preparation notes.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for sequence diagrams, circuit breaker state transitions, and CS viva preparation notes, and [docs/BENCHMARKS.md](docs/BENCHMARKS.md) for recorded throughput, latency, and key-remapping benchmark results.
